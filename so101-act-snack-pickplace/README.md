@@ -92,20 +92,94 @@ lerobot-rollout --strategy.type=base \
 | `optimizer_fused` not valid for ACTConfig when deploying | Model trained with a newer LeRobot; removed that training-only field from `config.json` |
 | `lerobot-record` no longer accepts `--policy.path` | Newer LeRobot moved deployment to `lerobot-rollout` |
 
-## v2 plan
-- [ ] Add a **wrist camera** for close-up grasp precision
-- [ ] Keep the leader arm and my hands **out of the front camera's view**
-- [ ] Start moving **immediately** in each episode (no idle pause)
-- [ ] Record at **640×480** (1080p made training GPU-bound and slow)
-- [ ] Include **recovery demos** (miss the grasp, then re-grasp)
-- [ ] Compare v1 vs v2 with **10 trials each** from the same snack positions
+
+## v2: what I changed
+- [x] Added a **wrist camera** for close-up grasp precision (front + wrist, 640×480 @ 30 fps)
+- [x] Kept the leader arm and my hands **out of the front camera's view** (a little intervention in a few episodes)
+- [x] Started moving **immediately** in each episode
+- [x] Recorded at **640×480** instead of 1080p (training is ~3× faster and no longer runs out of GPU memory)
+- [x] Included a few **recovery demos** (miss the grasp, then re-grasp)
+- [ ] Compare v1 vs v2 from the same positions — *partly done: 19 trials of v2, v1 not re-tested on the same spots*
+
+**v2 dataset:** 61 episodes, 49,461 frames → [adikns/snack_pickplace_v2_clean](https://huggingface.co/datasets/adikns/snack_pickplace_v2_clean)
+**v2 model:** trained from scratch for 50,000 steps on a Kaggle T4 (~8 h, batch 8, mixed precision), final loss ≈ 0.086 → [adikns/act_snack_v2_kaggle](https://huggingface.co/adikns/act_snack_v2_kaggle) (`checkpoints/050000`)
+
+![v2 policy rollout](media/rollout_v2.gif)
+
+## v2 results
+19 real-robot trials, 45–60 s each, snack placed at different positions:
+
+| Result | Count |
+|---|---|
+| Success (snack in bowl) | **6 / 19 (≈ 32%)** |
+| Success with my help (I nudged the snack) | 1 |
+| Failed | 12 (most were close: touched or briefly lifted the snack) |
+
+v1 never completed a grasp, so the wrist camera was a clear improvement.
+
+**Grip pads:** many early failures were the snack slipping out of the gripper. I glued rubber pads (cut from a drawer liner) onto the gripper fingers:
+
+| | Trials | Successes |
+|---|---|---|
+| No pads | 1–5 | 1 / 5 (20%) |
+| With pads | 6–18 | 5 / 13 (≈ 38%) |
+
+A small sample, but a cheap physical fix roughly doubled the success rate.
+
+**Failure patterns from my notes:**
+- **Position matters most:** successes were in the middle, at the starting position, and near the bowl. The far and right-edge positions mostly failed, probably because I had fewer demos there and the front camera judges depth worse far away.
+- **"Gripped only the surface":** the gripper often closed 1–2 cm too high on the flat cookie.
+- **Dropped after lifting:** grip strength is limited (LeRobot limits gripper torque to protect the servo).
+- **It retries on its own:** after a miss it often reached again, and one trial succeeded on a later attempt.
+- **Blind zone near the base:** there the arm blocks the front camera and the wrist camera can't see below the fingers.
+
+## v2.5: targeted fine-tuning
+To fix those failures, I recorded **20 extra demos** aimed at them (8 far/edge positions, 4 near the base, 4 low/firm grips, 4 recovery demos), merged them with v2 (**81 episodes, 68,144 frames**), and **fine-tuned from the v2 model** for 15,000 steps on the lab's RTX 2080 Ti (~53 min, about 3× faster than Kaggle).
+
+![v2.5 fine-tuning loss](media/v25_loss.png)
+
+The training loss went down the whole time (0.131 → 0.084), but the robot didn't agree:
+
+| Checkpoint | Real robot (quick tests) |
+|---|---|
+| 5,000 steps | grabbed, but struggled |
+| **10,000 steps** | **grabbed best** |
+| 15,000 steps | could not grab at all |
+
+Comparing v2 and v2.5 (10k) under the same lighting, v2 was slightly better and overall there was little difference. These were quick, informal tests (a few trials each, some in direct sunlight), not a rigorous evaluation.
+
+**Why v2.5 didn't help (my best guesses):**
+- **Overfitting:** after ~10k steps the model kept getting better at copying the demos (lower loss) but worse on the real robot.
+- **Recovery demos:** in those I opened the gripper on purpose to drop the snack, which may have taught it to let go.
+- **Diminishing returns:** the remaining failures seem to come from the setup (flat object, weak grip, camera placement), not from too little data.
+
+## What I learned
+- A **wrist camera** made the difference between "almost" and actually grasping.
+- **Cheap physical fixes** (rubber grip pads) can matter as much as more data.
+- **Lower training loss ≠ a better robot.** I'll evaluate several checkpoints instead of assuming the last one is best.
+- Vision policies are **very sensitive to lighting**: direct sunlight noticeably hurt both models.
+- On a **shared GPU machine**, too many data-loader workers can use up all the RAM and freeze it (it happened to me). Use 1–2 workers and watch `free -h`.
+
+## Problems in v2 / v2.5 (and fixes)
+| Problem | Fix |
+|---|---|
+| Resuming a recording failed with a 404 | The first batch never saved (empty folder); removed it and re-recorded batch 1 |
+| Lab GPU machine froze during training (RAM at 98%) | Too many data-loader workers; now `--num_workers=1-2 --prefetch_factor=2` |
+| Camera error `failed to set fps=30 (actual_fps=15)` | Low light / USB bandwidth; more light, separate USB ports |
+| Merging datasets crashed (`non monotonically increasing dts`) | `--operation.concatenate_videos=false` keeps video files separate |
+| `Driver/library version mismatch` on the lab GPU | The NVIDIA driver had been updated; the machine needed a restart |
+| `git` not installed on the lab machine (no sudo) | `conda install -c conda-forge git` inside my own environment |
+
+## Next steps
+Instead of recording more demos, I'm switching to **classical robotics**: forward and inverse kinematics plus wrist-camera **visual servoing** (detect the object, center it in the image, then grasp). No demonstrations needed, and it will be interesting to compare with the learned ACT policy.
 
 ## Repository contents
 ```
-README.md          this file
-commands.md        every command used, in order
-training.ipynb     Kaggle training notebook (uses Kaggle Secrets, no tokens in code)
-media/             setup photo, teleop + rollout GIFs, loss curve
+README.md            this file
+commands.md          every command used, in order
+training.ipynb       Kaggle training notebook (uses Kaggle Secrets, no tokens in code)
+my_v25_analysis.py   my script: parses the v2.5 training log and plots the loss
+media/               setup photo, rollout GIFs, loss curves
 ```
 
 ## Acknowledgements
