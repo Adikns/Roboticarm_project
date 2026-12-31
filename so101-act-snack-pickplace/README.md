@@ -1,8 +1,7 @@
 # SO-101 Snack Pick-and-Place with ACT
 
 Teaching a low-cost robot arm to pick up a snack and drop it in a bowl, learned entirely from my own teleoperated demonstrations.
-
-![Policy rollout](media/rollout.gif)
+![v2 policy rollout](media/rollout_v2.gif)
 <!-- Replace with your rollout GIF. Teleop clip: media/teleop.gif -->
 
 **Result (v1):** The trained policy learned the full task sequence (reach → grasp → carry → release → return home) from 54 demonstrations, but the grasp lands a few centimeters short of the snack. Fixing that grasp is the goal of v2.
