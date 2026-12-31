@@ -104,8 +104,6 @@ lerobot-rollout --strategy.type=base \
 **v2 dataset:** 61 episodes, 49,461 frames → [adikns/snack_pickplace_v2_clean](https://huggingface.co/datasets/adikns/snack_pickplace_v2_clean)
 **v2 model:** trained from scratch for 50,000 steps on a Kaggle T4 (~8 h, batch 8, mixed precision), final loss ≈ 0.086 → [adikns/act_snack_v2_kaggle](https://huggingface.co/adikns/act_snack_v2_kaggle) (`checkpoints/050000`)
 
-![v2 policy rollout](media/rollout_v2.gif)
-
 ## v2 results
 19 real-robot trials, 45–60 s each, snack placed at different positions:
 
