@@ -134,7 +134,7 @@ A small sample, but a cheap physical fix roughly doubled the success rate.
 ## v2.5: targeted fine-tuning
 To fix those failures, I recorded **20 extra demos** aimed at them (8 far/edge positions, 4 near the base, 4 low/firm grips, 4 recovery demos), merged them with v2 (**81 episodes, 68,144 frames**), and **fine-tuned from the v2 model** for 15,000 steps on the lab's RTX 2080 Ti (~53 min, about 3× faster than Kaggle).
 
-![v2.5 fine-tuning loss](media/v25_loss.png)
+![v2.5 fine-tuning loss](media/Graph_losses_over_steps.png)
 
 The training loss went down the whole time (0.131 → 0.084), but the robot didn't agree:
 
