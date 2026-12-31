@@ -1,6 +1,7 @@
 # SO-101 Snack Pick-and-Place with ACT
 
 Teaching a low-cost robot arm to pick up a snack and drop it in a bowl, learned entirely from my own teleoperated demonstrations.
+
 ![v2 policy rollout](media/rollout_v2.gif)
 <!-- Replace with your rollout GIF. Teleop clip: media/teleop.gif -->
 
